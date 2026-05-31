@@ -1,0 +1,258 @@
+<?php
+# admin_listloader_fourth_gen.php - version 2.14
+#  (based upon - new_listloader_superL.php script)
+# 
+# Copyright (C) 2024  Matt Florell,Joe Johnson <vicidial@gmail.com>    LICENSE: AGPLv2
+#
+# ViciDial web-based lead loader from formatted file
+# 
+# CHANGES
+# 50602-1640 - First version created by Joe Johnson
+# 51128-1108 - Removed PHP global vars requirement
+# 60113-1603 - Fixed a few bugs in Excel import
+# 60421-1624 - check GET/POST vars lines with isset to not trigger PHP NOTICES
+# 60616-1240 - added listID override
+# 60616-1604 - added gmt lookup for each lead
+# 60619-1651 - Added variable filtering to eliminate SQL injection attack threat
+# 60822-1121 - fixed for nonwritable directories
+# 60906-1100 - added filter of non-digits in alt_phone field
+# 61110-1222 - added new USA-Canada DST scheme and Brazil DST scheme
+# 61128-1149 - added postal code GMT lookup and duplicate check options
+# 70417-1059 - Fixed default phone_code bug
+# 70510-1518 - Added campaign and system duplicate check and phonecode override
+# 80428-0417 - UTF8 changes
+# 80514-1030 - removed filesize limit and raised number of errors to be displayed
+# 80713-0023 - added last_local_call_time field default of 2008-01-01
+# 81011-2009 - a few bug fixes
+# 90309-1831 - Added admin_log logging
+# 90310-2128 - Added admin header
+# 90508-0644 - Changed to PHP long tags
+# 90522-0506 - Security fix
+# 90721-1339 - Added rank and owner as vicidial_list fields
+# 91112-0616 - Added title/alt-phone duplicate checking
+# 100118-0543 - Added new Australian and New Zealand DST schemes (FSO-FSA and LSS-FSA)
+# 100621-1026 - Added admin_web_directory variable
+# 100630-1609 - Added a check for invalid ListIds and filtered out ' " ; ` \ from the field <mikec>
+# 100705-1507 - Added custom fields to field chooser, only when liast_id_override is used and only with TXT and CSV file formats
+# 100706-1250 - Forked script to create new script that will only load TXT(tab-
+#				delimited files) and use a perl script to convert others to TXT
+# 100707-1040 - Converted List Id Override and Phone Code Override to drop downs <mikec>
+# 100707-1156 - Made it so you cannot submit with no lead file selected. Also fixed Start Over Link <mikec>
+# 100712-1416 - Added entry_list_id field to vicidial_list to preserve link to custom fields if any
+# 100728-0900 - Filtered uploaded filenames for unsupported characters
+# 110424-0926 - Added option for time zone code in the owner field
+# 110705-1947 - Added USACAN check for prefix and areacode
+# 120221-0140 - Added User Group restrictions
+# 120223-2318 - Removed logging of good login passwords if webroot writable is enabled
+# 120402-2128 - Added template options
+# 120525-1038 - Added uploaded filename filtering
+# 120529-1348 - Filename filter fix
+# 130420-2056 - Added NANPA prefix validation and timezone options
+# 130610-0920 - Finalized changing of all ereg instances to preg
+# 130621-1817 - Added filtering of input to prevent SQL injection attacks and new user auth
+# 130719-1914 - Added SQL to filter by template statuses, if template has specific statuses to dedupe against
+# 130802-0619 - Added status deduping option without template
+# 130824-2322 - Changed to mysqli PHP functions
+# 140214-1022 - Fixed status dedupe bug
+# 140328-0007 - Converted division calculations to use MathZDC function
+# 141001-2200 - Finalized adding QXZ translation to all admin files
+# 141118-1955 - Added more debug output
+# 141229-1814 - Added code for on-the-fly language translations display
+# 150209-2113 - Added master_list_override option to override template setting
+# 150312-1505 - Allow for single quotes in vicidial_list data fields
+# 150516-1136 - Fixed conflict with functions.php
+# 150728-0732 - Added state fullname to abbreviation conversion feature (state_conversion)
+# 150810-0750 - Added compatibility for custom fields data option
+# 160102-1039 - Better special characters support
+# 160428-2359 - Fixed custom table bug
+# 160508-0757 - Added colors features
+# 161103-2224 - Added web_loader_phone_length option
+# 161114-2315 - Added file upload error checking
+# 170219-1427 - Added last-90-day duplicate check options
+# 170409-1553 - Added IP List validation code
+# 171001-0908 - Fixed issue #1041
+# 171204-1517 - Fix for custom field duplicate issue, removed link to old lead loader
+# 180324-0943 - Enforce User Group campaign permissions for templates based on list_id
+# 180502-2215 - Added new help display
+# 180927-0702 - Fixed translation-related issue #1114
+# 190503-1547 - Added enable_status_mismatch_leadloader_option
+# 200812-1745 - Added international DNC scrub option
+# 200922-1013 - Added web_loader_phone_strip system setting feature
+# 210210-1602 - Added duplicate check with more X-day options
+# 220222-1002 - Added allow_web_debug system setting
+# 231207-1445 - Fix for web_loader_phone_strip duplicate check, issue #1498
+# 240320-1033 - Added misssing input variable filtering
+# 240801-1131 - Code updates for PHP8 compatibility
+#
+
+$version = '2.14-81';
+$build = '240801-1131';
+
+require("dbconnect_mysqli.php");
+require("functions.php");
+
+$enable_status_mismatch_leadloader_option=0;
+
+if (file_exists('options.php'))
+	{
+	require('options.php');
+	}
+
+$US='_';
+$MT[0]='';
+
+$PHP_AUTH_USER=$_SERVER['PHP_AUTH_USER'];
+$PHP_AUTH_PW=$_SERVER['PHP_AUTH_PW'];
+$PHP_SELF=$_SERVER['PHP_SELF'];
+$PHP_SELF = preg_replace('/\.php.*/i','.php',$PHP_SELF);
+$leadfile=$_FILES["leadfile"];
+	$LF_orig = $_FILES['leadfile']['name'];
+	$LF_path = $_FILES['leadfile']['tmp_name'];
+if (isset($_GET["submit_file"]))			{$submit_file=$_GET["submit_file"];}
+	elseif (isset($_POST["submit_file"]))	{$submit_file=$_POST["submit_file"];}
+if (isset($_GET["submit"]))				{$submit=$_GET["submit"];}
+	elseif (isset($_POST["submit"]))	{$submit=$_POST["submit"];}
+if (isset($_GET["SUBMIT"]))				{$SUBMIT=$_GET["SUBMIT"];}
+	elseif (isset($_POST["SUBMIT"]))	{$SUBMIT=$_POST["SUBMIT"];}
+if (isset($_GET["leadfile_name"]))			{$leadfile_name=$_GET["leadfile_name"];}
+	elseif (isset($_POST["leadfile_name"]))	{$leadfile_name=$_POST["leadfile_name"];}
+if (isset($_FILES["leadfile"]))				{$leadfile_name=$_FILES["leadfile"]['name'];}
+if (isset($_GET["file_layout"]))				{$file_layout=$_GET["file_layout"];}
+	elseif (isset($_POST["file_layout"]))		{$file_layout=$_POST["file_layout"];}
+if (isset($_GET["OK_to_process"]))				{$OK_to_process=$_GET["OK_to_process"];}
+	elseif (isset($_POST["OK_to_process"]))		{$OK_to_process=$_POST["OK_to_process"];}
+if (isset($_GET["vendor_lead_code_field"]))				{$vendor_lead_code_field=$_GET["vendor_lead_code_field"];}
+	elseif (isset($_POST["vendor_lead_code_field"]))	{$vendor_lead_code_field=$_POST["vendor_lead_code_field"];}
+if (isset($_GET["source_id_field"]))			{$source_id_field=$_GET["source_id_field"];}
+	elseif (isset($_POST["source_id_field"]))	{$source_id_field=$_POST["source_id_field"];}
+if (isset($_GET["list_id_field"]))				{$list_id_field=$_GET["list_id_field"];}
+	elseif (isset($_POST["list_id_field"]))		{$list_id_field=$_POST["list_id_field"];}
+if (isset($_GET["phone_code_field"]))			{$phone_code_field=$_GET["phone_code_field"];}
+	elseif (isset($_POST["phone_code_field"]))	{$phone_code_field=$_POST["phone_code_field"];}
+if (isset($_GET["phone_number_field"]))				{$phone_number_field=$_GET["phone_number_field"];}
+	elseif (isset($_POST["phone_number_field"]))	{$phone_number_field=$_POST["phone_number_field"];}
+if (isset($_GET["title_field"]))				{$title_field=$_GET["title_field"];}
+	elseif (isset($_POST["title_field"]))		{$title_field=$_POST["title_field"];}
+if (isset($_GET["first_name_field"]))			{$first_name_field=$_GET["first_name_field"];}
+	elseif (isset($_POST["first_name_field"]))	{$first_name_field=$_POST["first_name_field"];}
+if (isset($_GET["middle_initial_field"]))			{$middle_initial_field=$_GET["middle_initial_field"];}
+	elseif (isset($_POST["middle_initial_field"]))	{$middle_initial_field=$_POST["middle_initial_field"];}
+if (isset($_GET["last_name_field"]))			{$last_name_field=$_GET["last_name_field"];}
+	elseif (isset($_POST["last_name_field"]))	{$last_name_field=$_POST["last_name_field"];}
+if (isset($_GET["address1_field"]))				{$address1_field=$_GET["address1_field"];}
+	elseif (isset($_POST["address1_field"]))	{$address1_field=$_POST["address1_field"];}
+if (isset($_GET["address2_field"]))				{$address2_field=$_GET["address2_field"];}
+	elseif (isset($_POST["address2_field"]))	{$address2_field=$_POST["address2_field"];}
+if (isset($_GET["address3_field"]))				{$address3_field=$_GET["address3_field"];}
+	elseif (isset($_POST["address3_field"]))	{$address3_field=$_POST["address3_field"];}
+if (isset($_GET["city_field"]))					{$city_field=$_GET["city_field"];}
+	elseif (isset($_POST["city_field"]))		{$city_field=$_POST["city_field"];}
+if (isset($_GET["state_field"]))				{$state_field=$_GET["state_field"];}
+	elseif (isset($_POST["state_field"]))		{$state_field=$_POST["state_field"];}
+if (isset($_GET["province_field"]))				{$province_field=$_GET["province_field"];}
+	elseif (isset($_POST["province_field"]))		{$province_field=$_POST["province_field"];}
+if (isset($_GET["postal_code_field"]))				{$postal_code_field=$_GET["postal_code_field"];}
+	elseif (isset($_POST["postal_code_field"]))		{$postal_code_field=$_POST["postal_code_field"];}
+if (isset($_GET["country_code_field"]))				{$country_code_field=$_GET["country_code_field"];}
+	elseif (isset($_POST["country_code_field"]))	{$country_code_field=$_POST["country_code_field"];}
+if (isset($_GET["gender_field"]))			{$gender_field=$_GET["gender_field"];}
+	elseif (isset($_POST["gender_field"]))	{$gender_field=$_POST["gender_field"];}
+if (isset($_GET["date_of_birth_field"]))			{$date_of_birth_field=$_GET["date_of_birth_field"];}
+	elseif (isset($_POST["date_of_birth_field"]))	{$date_of_birth_field=$_POST["date_of_birth_field"];}
+if (isset($_GET["alt_phone_field"]))			{$alt_phone_field=$_GET["alt_phone_field"];}
+	elseif (isset($_POST["alt_phone_field"]))	{$alt_phone_field=$_POST["alt_phone_field"];}
+if (isset($_GET["email_field"]))				{$email_field=$_GET["email_field"];}
+	elseif (isset($_POST["email_field"]))		{$email_field=$_POST["email_field"];}
+if (isset($_GET["security_phrase_field"]))			{$security_phrase_field=$_GET["security_phrase_field"];}
+	elseif (isset($_POST["security_phrase_field"]))	{$security_phrase_field=$_POST["security_phrase_field"];}
+if (isset($_GET["comments_field"]))				{$comments_field=$_GET["comments_field"];}
+	elseif (isset($_POST["comments_field"]))	{$comments_field=$_POST["comments_field"];}
+if (isset($_GET["rank_field"]))					{$rank_field=$_GET["rank_field"];}
+	elseif (isset($_POST["rank_field"]))		{$rank_field=$_POST["rank_field"];}
+if (isset($_GET["owner_field"]))				{$owner_field=$_GET["owner_field"];}
+	elseif (isset($_POST["owner_field"]))		{$owner_field=$_POST["owner_field"];}
+if (isset($_GET["list_id_override"]))			{$list_id_override=$_GET["list_id_override"];}
+	elseif (isset($_POST["list_id_override"]))	{$list_id_override=$_POST["list_id_override"];}
+	$list_id_override = (preg_replace("/\D/","",$list_id_override));
+if (isset($_GET["master_list_override"]))			{$master_list_override=$_GET["master_list_override"];}
+	elseif (isset($_POST["master_list_override"]))	{$master_list_override=$_POST["master_list_override"];}
+if (isset($_GET["lead_file"]))					{$lead_file=$_GET["lead_file"];}
+	elseif (isset($_POST["lead_file"]))			{$lead_file=$_POST["lead_file"];}
+if (isset($_GET["dupcheck"]))				{$dupcheck=$_GET["dupcheck"];}
+	elseif (isset($_POST["dupcheck"]))		{$dupcheck=$_POST["dupcheck"];}
+if (isset($_GET["dedupe_statuses"]))				{$dedupe_statuses=$_GET["dedupe_statuses"];}
+	elseif (isset($_POST["dedupe_statuses"]))		{$dedupe_statuses=$_POST["dedupe_statuses"];}
+if (isset($_GET["dedupe_statuses_override"]))			{$dedupe_statuses_override=$_GET["dedupe_statuses_override"];}
+	elseif (isset($_POST["dedupe_statuses_override"]))	{$dedupe_statuses_override=$_POST["dedupe_statuses_override"];}
+if (isset($_GET["status_mismatch_action"]))				{$status_mismatch_action=$_GET["status_mismatch_action"];}
+	elseif (isset($_POST["status_mismatch_action"]))	{$status_mismatch_action=$_POST["status_mismatch_action"];}
+if (isset($_GET["postalgmt"]))				{$postalgmt=$_GET["postalgmt"];}
+	elseif (isset($_POST["postalgmt"]))		{$postalgmt=$_POST["postalgmt"];}
+if (isset($_GET["phone_code_override"]))			{$phone_code_override=$_GET["phone_code_override"];}
+	elseif (isset($_POST["phone_code_override"]))	{$phone_code_override=$_POST["phone_code_override"];}
+	$phone_code_override = (preg_replace("/\D/","",$phone_code_override));
+if (isset($_GET["DB"]))					{$DB=$_GET["DB"];}
+	elseif (isset($_POST["DB"]))		{$DB=$_POST["DB"];}
+if (isset($_GET["template_id"]))			{$template_id=$_GET["template_id"];}
+	elseif (isset($_POST["template_id"]))	{$template_id=$_POST["template_id"];}
+if (isset($_GET["usacan_check"]))			{$usacan_check=$_GET["usacan_check"];}
+	elseif (isset($_POST["usacan_check"]))	{$usacan_check=$_POST["usacan_check"];}
+if (isset($_GET["state_conversion"]))			{$state_conversion=$_GET["state_conversion"];}
+	elseif (isset($_POST["state_conversion"]))	{$state_conversion=$_POST["state_conversion"];}
+if (isset($_GET["web_loader_phone_length"]))			{$web_loader_phone_length=$_GET["web_loader_phone_length"];}
+	elseif (isset($_POST["web_loader_phone_length"]))	{$web_loader_phone_length=$_POST["web_loader_phone_length"];}
+if (isset($_GET["international_dnc_scrub"]))			{$international_dnc_scrub=$_GET["international_dnc_scrub"];}
+	elseif (isset($_POST["international_dnc_scrub"]))	{$international_dnc_scrub=$_POST["international_dnc_scrub"];}
+
+$DB=preg_replace("/[^0-9a-zA-Z]/","",$DB);
+
+# if the didnt select an over ride wipe out in_file
+if ( $list_id_override == "in_file" ) { $list_id_override = ""; }
+if ( $phone_code_override == "in_file" ) { $phone_code_override = ""; }
+
+# $country_field=$_GET["country_field"];					if (!$country_field) {$country_field=$_POST["country_field"];}
+
+### REGEX to prevent weird characters from ending up in the fields
+$field_regx = "[\"`\\;]";
+
+$vicidial_list_fields = '|lead_id|vendor_lead_code|source_id|list_id|gmt_offset_now|called_since_last_reset|phone_code|phone_number|title|first_name|middle_initial|last_name|address1|address2|address3|city|state|province|postal_code|country_code|gender|date_of_birth|alt_phone|email|security_phrase|comments|called_count|last_local_call_time|rank|owner|entry_list_id|';
+
+#############################################
+##### START SYSTEM_SETTINGS LOOKUP #####
+$stmt = "SELECT use_non_latin,admin_web_directory,custom_fields_enabled,webroot_writable,enable_languages,language_method,active_modules,admin_screen_colors,web_loader_phone_length,enable_international_dncs,web_loader_phone_strip,allow_web_debug FROM system_settings;";
+$rslt=mysql_to_mysqli($stmt, $link);
+if ($DB) {echo "$stmt\n";}
+$qm_conf_ct = mysqli_num_rows($rslt);
+#if ($qm_conf_ct > 0)
+	{
+	$row=mysqli_fetch_row($rslt);
+	$non_latin =					$row[0];
+	$admin_web_directory =			$row[1];
+	$custom_fields_enabled =		$row[2];
+	$webroot_writable =				$row[3];
+	$SSenable_languages =			$row[4];
+	$SSlanguage_method =			$row[5];
+	$SSactive_modules =				$row[6];
+	$SSadmin_screen_colors =		$row[7];
+	$SSweb_loader_phone_length =	$row[8];
+	$SSenable_international_dncs =	$row[9];
+	$SSweb_loader_phone_strip =		$row[10];
+	$SSallow_web_debug =			$row[11];
+	}
+if ($SSallow_web_debug < 1) {$DB=0;}
+
+
+$phone_code_override = preg_replace('/[^0-9]/','',$phone_code_override);
+$web_loader_phone_length = preg_replace('/[^0-9]/','',$web_loader_phone_length);
+$master_list_override = preg_replace('/[^-_0-9a-zA-Z]/', '', $master_list_override);
+$vendor_lead_code_field = preg_replace("/\<|\>|\'|\"|\\\\|;/",'',$vendor_lead_code_field);
+$email_field = preg_replace("/\<|\>|\'|\"|\\\\|;/",'',$email_field);
+$security_phrase_field = preg_replace("/\<|\>|\'|\"|\\\\|;/",'',$security_phrase_field);
+$comments_field = preg_replace("/\<|\>|\'|\"|\\\\|;/",'',$comments_field);
+$rank_field = preg_replace("/\<|\>|\'|\"|\\\\|;/",'',$rank_field);
+$owner_field = preg_replace("/\<|\>|\'|\"|\\\\|;/",'',$owner_field);
+$submit_file = preg_replace('/[^-_0-9a-zA-Z]/', '', $submit_file);
+$submit = preg_replace('/[^-_0-9a-zA-Z]/', '', $submit);
+$SUBMIT = preg_replace('/[^-_0-9a-zA-Z]/', '', $SUBMIT);
+$file_layout = preg_replace('/[^-_0-9a-zA-Z]/', '', $file_layout);
+$OK_to_process = preg_replace('/[^- \_0-9a-zA-Z]/', '', $OK_to_process);

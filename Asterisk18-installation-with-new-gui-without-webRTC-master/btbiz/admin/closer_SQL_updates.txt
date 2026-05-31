@@ -1,0 +1,13 @@
+CLOSER SQL UPDATE|Mon, 20 Sep 2021 18:12:07 +0530|||41.226.4.159|Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/93.0.4577.82 Safari/537.36||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:02:25 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:02:26 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:02:29 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:36:57 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:36:58 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:37:01 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:47:36 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:47:36 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:47:39 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:48:38 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:48:38 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
+CLOSER SQL UPDATE|Wed, 06 Oct 2021 06:48:42 +0530|||196.92.96.172|Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko||
